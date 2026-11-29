@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:myportofolio_mobile/screens/menu.dart';
+import 'package:myportofolio_mobile/models/experience.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
+import 'package:provider/provider.dart';
 
 class ExperienceFormPage extends StatefulWidget {
   const ExperienceFormPage({super.key});
@@ -15,9 +19,10 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
   String _experienceName = "";
   String _description = "";
   String _category = "Part-time"; // default
-  String _technologies = "";
+  String _thumbnail = "";
   DateTime? _startDate;
   DateTime? _endDate;
+  bool _isSaving = false;
 
   final TextEditingController _startDateController = TextEditingController();
   final TextEditingController _endDateController = TextEditingController();
@@ -84,6 +89,114 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
     final day = date.day.toString().padLeft(2, '0');
     final month = date.month.toString().padLeft(2, '0');
     return '$day/$month/${date.year}';
+  }
+
+  String _formatApiDate(DateTime date) {
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    return '${date.year}-$month-$day';
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    try {
+      if (!await ensureLoggedIn(context) || !mounted) return;
+
+      final token = context.read<AuthState>().token;
+      if (token == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Silakan login untuk menyimpan pengalaman.'),
+          ),
+        );
+        return;
+      }
+
+      setState(() => _isSaving = true); // This makes the Save button disabled and shows a loading spinner while the request is in progress. The finally block sets _isSaving back to false when the operation ends.
+      final newExperience = Experience(
+        name: _experienceName.trim(),
+        description: _description.trim(),
+        startedAt: _formatApiDate(_startDate!),
+        endedAt: _formatApiDate(_endDate!),
+        category: _category,
+        thumbnail: _thumbnail.trim(),
+      );
+      final createdExperience = await context
+          .read<ApiClient>()
+          .createExperience(newExperience, token: token);
+      if (!mounted) return;
+
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Pengalaman berhasil ditambahkan!'),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Nama: ${createdExperience.name}'),
+                Text('Deskripsi: ${createdExperience.description}'),
+                Text('Tanggal Mulai: ${createdExperience.startedAt}'),
+                Text('Tanggal Selesai: ${createdExperience.endedAt}'),
+                Text('Kategori: ${createdExperience.category}'),
+                Text('Thumbnail: ${createdExperience.thumbnail}'),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              child: const Text('OK'),
+              onPressed: () {
+                Navigator.pop(context);
+                _formKey.currentState!.reset();
+                setState(() {
+                  _experienceName = '';
+                  _description = '';
+                  _category = 'Part-time';
+                  _thumbnail = '';
+                  _startDate = null;
+                  _endDate = null;
+                  _startDateController.clear();
+                  _endDateController.clear();
+                });
+              },
+            ),
+          ],
+        ),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+
+      if (error.statusCode == 401) {
+        await context.read<AuthState>().logout();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Sesi berakhir. Silakan login kembali.'),
+            action: SnackBarAction(
+              label: 'Login',
+              onPressed: () async {
+                if (mounted) await ensureLoggedIn(context);
+              },
+            ),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal menyimpan pengalaman (${error.statusCode}).'),
+          ),
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menyimpan pengalaman: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 
   @override
@@ -224,20 +337,21 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
                 ),
               ),
 
-              // === Technologies ===
+              // === Thumbnail URL ===
               Padding(
                 padding: const EdgeInsets.all(8.0),
                 child: TextFormField(
+                  keyboardType: TextInputType.url,
                   decoration: InputDecoration(
-                    hintText: "Contoh: Flutter, Django, Figma",
-                    labelText: "Teknologi yang Digunakan",
+                    hintText: "https://example.com/thumbnail.png",
+                    labelText: "Thumbnail URL (Opsional)",
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(5.0),
                     ),
                   ),
                   onChanged: (String? value) {
                     setState(() {
-                      _technologies = value!;
+                      _thumbnail = value!;
                     });
                   },
                 ),
@@ -249,81 +363,17 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
                 child: Padding(
                   padding: const EdgeInsets.all(8.0),
                   child: ElevatedButton(
-                    onPressed: () {
-                      if (_formKey.currentState!.validate()) {
-                        showDialog(
-                          context: context,
-                          builder: (context) {
-                            return AlertDialog(
-                              title: const Text(
-                                'Pengalaman berhasil ditambahkan!',
-                              ),
-                              content: SingleChildScrollView(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Nama Pengalaman: $_experienceName'),
-                                    Text('Deskripsi: $_description'),
-                                    Text(
-                                      'Tanggal Mulai: ${_formatDate(_startDate!)}',
-                                    ),
-                                    Text(
-                                      'Tanggal Selesai: ${_formatDate(_endDate!)}',
-                                    ),
-                                    Text('Kategori: $_category'),
-                                    Text('Teknologi: $_technologies'),
-                                  ],
-                                ),
-                              ),
-                              actions: [
-                                TextButton(
-                                  child: const Text('OK'),
-                                  onPressed: () {
-                                    Navigator.pop(context);
-                                    _formKey.currentState!.reset();
-                                    setState(() {
-                                      _experienceName = "";
-                                      _description = "";
-                                      _category = "Part-time";
-                                      _technologies = "";
-                                      _startDate = null;
-                                      _endDate = null;
-                                      _startDateController.clear();
-                                      _endDateController.clear();
-                                    });
-                                  },
-                                ),
-                              ],
-                            );
-                          },
-                        );
-                      }
-                    },
-                    child: const Text(
-                      "Save",
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  ),
-                ),
-              ),
-
-              // === Tombol Kembali ke Home ===
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8.0, 0, 8.0, 8.0),
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.pushAndRemoveUntil(
-                        context,
-                        MaterialPageRoute(builder: (context) => MyHomePage()),
-                        (route) => false,
-                      );
-                    },
-                    child: const Text(
-                      "Back to Home",
-                      style: TextStyle(color: Colors.white),
-                    ),
+                    onPressed: _isSaving ? null : _submit,
+                    child: _isSaving
+                        ? const SizedBox(
+                            height: 18,
+                            width: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text(
+                            "Save",
+                            style: TextStyle(color: Colors.white),
+                          ),
                   ),
                 ),
               ),
