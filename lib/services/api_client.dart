@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:myportofolio_mobile/config.dart';
 import 'package:myportofolio_mobile/models/project.dart';
+import 'package:myportofolio_mobile/models/experience.dart';
 
 /// Exception thrown when an API request fails or returns an unexpected status.
 class ApiException implements Exception {
@@ -24,6 +25,42 @@ class ApiClient {
   final String baseUrl;
 
   Uri _uri(String path) => Uri.parse('$baseUrl$path');
+
+  Future<List<Experience>> getExperiences() async {
+    final response = await _client.get(
+      _uri('/api/v1/experience/'),
+      headers: const {'Accept': 'application/json'},
+    );
+    _ensureSuccess(response);
+
+    final decoded = jsonDecode(response.body) as List<dynamic>;
+    return decoded
+        .map((item) => Experience.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<Experience> createExperience(
+    Experience experience, {
+    required String token,
+  }) async {
+    // Send HTTP POST to /api/v1/experience/ with:
+    // - headers: Accept, Content-Type (application/json; charset=UTF-8),
+    //   and Authorization ('Token $token')
+    // - body: jsonEncode(experience.toJson())
+    // Require 201 Created, then decode and return the created experience.
+    final response = await _client.post(
+      _uri('/api/v1/experience/'),
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json; charset=UTF-8',
+        'Authorization': 'Token $token',
+      },
+      body: jsonEncode(experience.toJson()),
+    );
+    _ensureSuccess(response, expectedStatus: 201);
+    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+    return Experience.fromJson(decoded);
+  }
 
   Future<List<Project>> getProjects() async {
     final response = await _client.get(
