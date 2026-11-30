@@ -121,3 +121,41 @@ AI Chat Log:
 https://chatgpt.com/s/cx_6b0460da1bf08191bf0a73a6f10a3c1a
 https://chatgpt.com/s/cx_6b04616e23e481919b4b652ec6806dda
 https://chatgpt.com/s/cx_6b046190a0e88191a381377e693bece8
+
+### Tugas 9
+1. Mengapa kita menggunakan `@JsonSerializable(fieldRename: FieldRename.snake)` dan `@JsonKey(includeToJson: false)` alih-alih mengirim objek `Map<String, dynamic>` mentah langsung dari widget? Jelaskan satu bug yang dicegah atau dapat dicegah oleh pendekatan ini pada model bagianmu.<br>
+    Jika memakai `Map<String, dynamic>` mentah, kita harus menulis kunci JSON sebagai string di banyak widget, misalnya `data['started_at']`. Compiler tidak bisa memeriksa string itu, jadi salah ketik baru ketahuan saat aplikasi berjalan. Dengan model `Experience`, pemetaan JSON ditulis di satu tempat, dan kode `fromJson`/`toJson` dibuat otomatis oleh `build_runner`.
+
+    - `@JsonSerializable(fieldRename: FieldRename.snake)`: mengubah `camelCase` di Dart (`startedAt`, `endedAt`) menjadi `snake_case` di Django (`started_at`, `ended_at`) secara otomatis.
+    - `@JsonKey(includeToJson: false)` pada `id`: `id` dibuat oleh server, jadi tidak ikut dikirim di `toJson()` saat menambah atau mengubah pengalaman.
+
+    Bug yang dicegah: saya bisa saja menulis `data['startedAt']` di widget, padahal server mengirim `started_at`. Hasilnya `null`, sehingga aplikasi crash atau tanggal tampil kosong tanpa peringatan saat kompilasi. Dengan `FieldRename.snake`, `startedAt` otomatis dipetakan ke `started_at`, jadi bug ini tidak terjadi. Selain itu, tanpa `includeToJson: false`, `toJson()` akan mengirim `"id": null` ke backend, yang bisa membuat request ditolak (error 400).
+
+2. Mengapa `Future` yang diteruskan ke `FutureBuilder` harus diinisialisasi di dalam `initState()` alih-alih langsung di dalam `build()`, dan mengapa `ApiClient` sebaiknya melempar `ApiException` daripada mengembalikan `null` pada respons HTTP non-2xx?<br>
+    `Future` di `initState()`: method `build()` bisa dipanggil berkali-kali, misalnya saat layar diputar atau `setState` dipanggil. Kalau `Future` dibuat di dalam `build()`, setiap pemanggilan membuat request baru ke server, sehingga request terkirim berulang-ulang dan layar berkedip kembali ke loading. `initState()` hanya berjalan sekali, jadi `Future` dibuat sekali lalu disimpan di variabel dan dipakai di setiap rebuild.
+
+    `ApiException` dan bukan `null`: kalau error dikembalikan sebagai `null`, aplikasi tidak bisa membedakan "data kosong" dari "terjadi error", dan penyebabnya (401, 404, 500) hilang. Dengan `ApiException`, `FutureBuilder` bisa mendeteksi error lewat `snapshot.hasError` dan menampilkan pesan yang tepat, misalnya tombol "Coba lagi".
+
+3. Bandingkan `SessionAuthentication` milik Django (dari Tutorial 04/07) dengan `TokenAuthentication` milik DRF (dari Tutorial 10). Mengapa `myportfolio_mobile` menggunakan `TokenAuthentication` sementara `SessionAuthentication` tetap diaktifkan pada backend Django?<br>
+    `SessionAuthentication` menyimpan data sesi di server, dan klien mengirim cookie `sessionid` di setiap request. Cookie diurus otomatis oleh browser, tetapi request yang mengubah data juga membutuhkan CSRF token, sehingga cocok untuk website dan halaman admin Django. Sedangkan `TokenAuthentication` memberikan token setelah login, dan klien mengirimnya lewat header `Authorization: Token <key>`. Token tidak bergantung pada cookie dan tidak butuh CSRF, sehingga cocok untuk aplikasi mobile.
+
+    `myportfolio_mobile` memakai `TokenAuthentication` karena aplikasi Flutter bukan browser dan tidak mengelola cookie dan CSRF secara otomatis. Aplikasi cukup menyimpan token setelah login dan menyertakannya di setiap request. `SessionAuthentication` tetap aktif karena backend yang sama masih dipakai oleh website, Django admin, dan Browsable API DRF yang mengandalkan login berbasis sesi.
+
+4. Jelaskan peran job `build` (`very_good_workflows`) dan `build_apk` dalam pipeline `.github/workflows/main.yaml` milikmu (termasuk pemeriksaan apa saja yang dijalankan `very_good_workflows` di balik layar). Mengapa berkas `*.g.dart` dimasukkan ke `.gitignore` meskipun CI membutuhkannya untuk menganalisis dan membangun aplikasi?<br>
+    Job `build` (`very_good_workflows`) berfungsi sebagai gerbang pemeriksa kualitas kode. Di balik layar, workflow ini menjalankan:
+
+    - Setup Flutter dan `flutter pub get` untuk mengunduh dependensi.
+    - Pemeriksaan format kode (`dart format`).
+    - Analisis statis (`flutter analyze`) untuk mencari kesalahan dan pelanggaran lint.
+    - Test (`flutter test --coverage`) dan pemeriksaan batas minimum coverage.
+
+    Kalau salah satu langkah gagal, pipeline berhenti.
+
+    Job `build_apk` membuktikan bahwa aplikasi benar-benar bisa dibangun. Job ini hanya berjalan kalau `build` lolos, lalu menjalankan `flutter build apk` dan mengunggah APK sebagai artifact.
+
+    `*.g.dart` ada di `.gitignore` karena file ini dibuat otomatis oleh `build_runner` dari model, jadi sumber aslinya adalah model dan anotasinya. Kalau di-commit, file bisa kedaluwarsa, sering menimbulkan merge conflict, dan membuat repositori penuh kode yang bukan ditulis manual. CI tetap bisa bekerja karena workflow menjalankan `dart run build_runner build` untuk membuat ulang file tersebut sebelum analisis dan build.
+
+#### AI Disclosure
+Saya menggunakan Generative AI berupa ChatGPT (Codex) sebagai alat bantu untuk implementasi instruksi Tugas 9. Saran AI dapat mengasumsikan nama berkas, alur navigasi, atau perilaku yang berbeda dari proyek, sehingga saya mencocokkannya dengan kode dan kebutuhan tugas. Implementasi akhir dan keputusan teknis saya tinjau berdasarkan kode yang benar-benar tersedia. Saya menggunakan hasilnya sebagai masukan, lalu memeriksa kembali kesesuaiannya dengan kode dan instruksi tugas.<br>
+AI Chat Log:
+https://chatgpt.com/s/cx_6b0da2f162ec81919ff61a5b7e1c9206
