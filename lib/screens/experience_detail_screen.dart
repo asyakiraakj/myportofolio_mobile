@@ -15,6 +15,8 @@ class ExperienceDetailScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Image(image: AssetImage(experience.thumbnail)),
+            const SizedBox(height: 12),
             Text('Category: ${experience.category}'),
             const SizedBox(height: 12),
             Text('Period: ${experience.startedAt} - ${experience.endedAt}'),
