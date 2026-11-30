@@ -1,24 +1,44 @@
+name: Flutter CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/flutter_package.yml@v2
+    with:
+      # Generate the checked-in json_serializable files before analysis and tests.
+      setup: dart run build_runner build --delete-conflicting-outputs
+      # This app has a small widget test suite, so don't require package-level 100% coverage.
+      min_coverage: 0
+
   build_apk:
-    # Ensure this job only runs after `build` succeeds (`needs: build`)
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
-      # Run `flutter pub get`, `dart run build_runner build --delete-conflicting-outputs`,
-      # and `flutter build apk --release`
-      # (pass `--dart-define=API_BASE_URL=${{ vars.API_BASE_URL }}` if targeting a deployed backend)
+
       - name: Install dependencies
         run: flutter pub get
+
       - name: Generate code
         run: dart run build_runner build --delete-conflicting-outputs
+
       - name: Build release APK
-        run: flutter build apk --release --dart-define=API_BASE_URL=${{ vars.API_BASE_URL }}
-      # Upload `build/app/outputs/flutter-apk/app-release.apk` as `app-release-apk`
-      # using `actions/upload-artifact@v4`
+        run: flutter build apk --release --dart-define=API_BASE_URL=${{ vars.API_BASE_URL || 'http://10.0.2.2:8000' }}
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
