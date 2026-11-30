@@ -19,6 +19,11 @@ class MyHomePage extends StatelessWidget {
     final items = [
       ItemHomepage("Lihat Proyek", Icons.folder, AppColors.primary500),
       ItemHomepage("Tambah Proyek", Icons.add_circle, AppColors.secondary500),
+      ItemHomepage(
+        "Lihat Experience",
+        Icons.work_history_outlined,
+        AppColors.secondary500,
+      ),
       ItemHomepage("Add Experience", Icons.work_outline, AppColors.primary500),
       ItemHomepage(
         isLoggedIn ? "Logout" : "Login",
@@ -81,11 +86,13 @@ class MyHomePage extends StatelessWidget {
                     // shrinkWrap agar ukuran kisi menyesuaikan tinggi konten anak.
                     shrinkWrap: true,
                     children: items.map((ItemHomepage item) {
-                      if (item.name == "Add Experience") {
+                      if (item.name == "Add Experience" ||
+                          item.name == "Lihat Pengalaman") {
                         return ExperienceCard(
                           title: item.name,
                           icon: item.icon,
                           color: item.color,
+                          openList: item.name == "Lihat Pengalaman",
                         );
                       }
                       return ItemCard(item);
