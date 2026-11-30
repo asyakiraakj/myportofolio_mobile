@@ -115,7 +115,7 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
 
       setState(() => _isSaving = true); // This makes the Save button disabled and shows a loading spinner while the request is in progress. The finally block sets _isSaving back to false when the operation ends.
       final newExperience = Experience(
-        name: _experienceName.trim(),
+        title: _experienceName.trim(),
         description: _description.trim(),
         startedAt: _formatApiDate(_startDate!),
         endedAt: _formatApiDate(_endDate!),
@@ -135,7 +135,7 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Nama: ${createdExperience.name}'),
+                Text('Judul: ${createdExperience.title}'),
                 Text('Deskripsi: ${createdExperience.description}'),
                 Text('Tanggal Mulai: ${createdExperience.startedAt}'),
                 Text('Tanggal Selesai: ${createdExperience.endedAt}'),
