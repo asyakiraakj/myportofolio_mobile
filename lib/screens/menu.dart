@@ -87,12 +87,12 @@ class MyHomePage extends StatelessWidget {
                     shrinkWrap: true,
                     children: items.map((ItemHomepage item) {
                       if (item.name == "Add Experience" ||
-                          item.name == "Lihat Pengalaman") {
+                          item.name == "Lihat Experience") {
                         return ExperienceCard(
                           title: item.name,
                           icon: item.icon,
                           color: item.color,
-                          openList: item.name == "Lihat Pengalaman",
+                          openList: item.name == "Lihat Experience",
                         );
                       }
                       return ItemCard(item);
