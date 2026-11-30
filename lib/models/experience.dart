@@ -4,10 +4,10 @@ part 'experience.g.dart';
 @JsonSerializable(fieldRename: FieldRename.snake)
 class Experience {
   const Experience({
-    required this.name,
+    required this.title,
     required this.description,
     required this.startedAt,
-    required this.endedAt,
+    this.endedAt,
     required this.category,
     this.thumbnail = '',
     this.id,
@@ -17,11 +17,12 @@ class Experience {
 
   @JsonKey(includeToJson: false)
   final String? id;
-  final String name;
+  final String title;
   final String description;
   final String startedAt;
-  final String endedAt;
+  final String? endedAt;
   final String category;
+
   @JsonKey(defaultValue: '')
   final String thumbnail;
 
